@@ -7,6 +7,7 @@ import { detailAccessIssue, recoverExistingSession } from './detail-access.mjs';
 import { activeScreen, parseNodes, visible } from './winegrab-parser.mjs';
 import { identityName, volumeFromName } from './validate.mjs';
 import { listedPrice, pickupState } from './price-details.mjs';
+import { notOnSaleButton } from './popup.mjs';
 
 const [queueFile, catalogFile, outFile] = process.argv.slice(2);
 if (!outFile) throw Error('Usage: refresh-links.mjs QUEUE_JSON DB_SNAPSHOT OUTPUT_JSON');
@@ -59,11 +60,15 @@ async function readProduct(uri, source) {
     try { return activeScreen(xml).nodes.filter(n=>visible(n)); }
     catch { return parseNodes(xml).filter(n=>visible(n)); }
   };
+  // 앞선 실행이 남긴 팝업은 새 상품을 열기 전에 닫는다.
+  try { const left=notOnSaleButton(await screen()); if(left){tap(left);await sleep(1000);} } catch {}
   await open();
   let last;
   for(let attempt=0;attempt<3;attempt++) {
     try {
       let nodes=await screen();
+      const popup=notOnSaleButton(nodes);
+      if(popup){tap(popup);await sleep(1000);throw Error('not_on_sale');}
       nodes=await recoverExistingSession(nodes,{tap:async n=>{tap(n);await sleep(3500);},capture:screen,reopen:open});
       const texts=nodes.filter(n=>n.text).map(n=>n.text);
       if(detailAccessIssue(texts))throw Error('emart_login_required');
@@ -88,7 +93,7 @@ async function readProduct(uri, source) {
       return {name,volume_ml:volumeFromName(name),...pricing,discount_text,detail_text:texts,
         availability:pickupState(texts),conditions:pricing.deductions?.filter(d=>d.label!=='가격할인')||[],
         observed_at:new Date().toISOString(),status:'observed'};
-    }catch(error){last=error;if(error.message==='emart_login_required')throw error;if(attempt<2){await sleep(1000);await open();}}
+    }catch(error){last=error;if(error.message==='emart_login_required'||error.message==='not_on_sale')throw error;if(attempt<2){await sleep(1000);await open();}}
   }
   throw last;
 }

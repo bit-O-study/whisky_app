@@ -27,3 +27,11 @@
 - 예약 작업 `Whisky-ADB-Price-Refresh` 설치 완료. pc 계정, IgnoreNew, 2시간 실행 제한. 다음 실행 실제 조회값 `2026-10-26T19:00:00Z` / 한국 `2026-10-27 04:00:00`. 별도 도구 디렉터리는 Administrators/SYSTEM만 접근하도록 ACL을 제한했다.
 - 예약 작업을 실제 시작해 LastTaskResult=1, latest.json의 failed, 관측0/갱신0을 확인했다. USB unauthorized가 원인이며 애플리케이션 성공으로 표시하지 않는다. 원본 로그는 서버 도구 디렉터리의 `artifacts/adb/automation`에 보존한다.
 - Java/프론트 변경이 없어 해당 전체 빌드는 실행하지 않았다. 변경한 Node 수집기 테스트 및 JS 구문 검사, PowerShell AST 구문 검사, 실제 서버 예약 실행으로 검증했다.
+
+## 2026-11-28 판매중지 팝업으로 인한 연쇄 실패
+
+- 11/21~11/27(KST) 04시 수집은 `usb_debugging_authorization_required`로 전부 실패했다.
+- 11/28 04시 수집은 40개 중 26번째부터 15개가 `Product detail not opened`였다. 휴대폰에 "현재 판매중이 아닌 상품입니다" 팝업이 남아 이후 상품을 가렸고, '확인'을 누르자 가쿠빈 트레이더스 상품 화면이 열렸다.
+- `popup.mjs` 추가: 팝업을 닫고 해당 상품은 `not_on_sale`(가격 변경 없음)로 보류한다. adb 단위테스트 50개 통과.
+- 앱 강제 종료 후 재시도도 시험했으나, 시험 뒤 앱이 로그아웃 상태가 되어 있어 넣지 않았다(인과관계는 미확인).
+- 서버 설치본 갱신, 원본은 `refresh-links.mjs.before-popup-20261128`. 로그아웃 때문에 실기기에서 새 코드의 팝업 처리 전 구간 확인과 가격 반영은 하지 못했다.
