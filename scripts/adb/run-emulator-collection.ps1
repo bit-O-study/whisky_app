@@ -8,6 +8,7 @@ $serial = 'emulator-5580'
 $env:ADB_PATH = $adb
 $env:WHISKY_ENV_FILE = 'C:/services/Bit-O/whisky_app/config/runtime.env'
 $env:ADB_SERIAL = $serial
+$env:ADB_TIMEOUT_MS = '60000'
 Set-Location -LiteralPath 'C:\services\Bit-O\tools\whisky-adb'
 
 function Test-Emulator { [bool](Get-Process qemu-system-x86_64-headless -ErrorAction SilentlyContinue) }
@@ -21,6 +22,9 @@ for ($i = 0; $i -lt 60 -and -not $booted; $i++) {
 if ($booted) {
   Start-Sleep -Seconds 90  # first minutes after boot are too busy to read screens
   & $adb -s $serial shell 'settings put global hide_error_dialogs 1; input keyevent 224' | Out-Null
+  # Open the app once so the first product does not hit a cold start.
+  & $adb -s $serial shell 'monkey -p com.emart.today -c android.intent.category.LAUNCHER 1' | Out-Null
+  Start-Sleep -Seconds 45
 }
 
 $arguments = @('C:\services\Bit-O\tools\whisky-adb\scripts\adb\automate.mjs')

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { productSignature, isStale } from './product-ready.mjs';
+import { productSignature, isStale, retryable } from './product-ready.mjs';
+import { adbTimeout } from './device.mjs';
 
 const page = ['상품 정보', '이마트', '탈리스만 700ml', '판매가', '14,800', '원', '은평점 픽업'];
 
@@ -18,4 +19,15 @@ test('the previous product still on screen is stale, the same product is not', (
 });
 test('a different store of the same bottle is a different signature', () => {
   assert.notEqual(productSignature(page, 'EMART'), productSignature(page.map(t => t.replace('은평점', '하남점')), 'EMART'));
+});
+test('only temporary failures are retried', () => {
+  assert.equal(retryable({ status: 'review', reason: 'emart_not_foreground' }), true);
+  assert.equal(retryable({ status: 'review', reason: 'not_on_sale' }), false);
+  assert.equal(retryable({ status: 'review', reason: 'emart_login_required' }), false);
+  assert.equal(retryable({ status: 'observed' }), false);
+});
+test('adb timeout stays 25s unless configured', () => {
+  assert.equal(adbTimeout(undefined), 25000);
+  assert.equal(adbTimeout('60000'), 60000);
+  assert.equal(adbTimeout('abc'), 25000);
 });

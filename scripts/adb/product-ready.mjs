@@ -15,5 +15,8 @@ export function productSignature(texts, source) {
   return JSON.stringify([name, price < 0 ? 'sold_out' : texts[price + 1], texts.filter(text => text.includes('픽업'))]);
 }
 
+/** 한 번 더 읽어 볼 실패인가 — 판매 중지·로그인 필요는 다시 해도 같다. */
+export const retryable = result => result.status === 'review' && !['not_on_sale', 'emart_login_required'].includes(result.reason);
+
 /** 직전에 읽은 다른 상품의 화면이 그대로 남아 있는가. */
 export const isStale = (signature, previous, key) => !!previous && previous.key !== key && previous.signature === signature;

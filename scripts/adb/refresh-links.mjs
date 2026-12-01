@@ -8,7 +8,7 @@ import { activeScreen, parseNodes, visible } from './winegrab-parser.mjs';
 import { identityName, volumeFromName } from './validate.mjs';
 import { listedPrice, pickupState, splitMergedBadges } from './price-details.mjs';
 import { notOnSaleButton } from './popup.mjs';
-import { productSignature, isStale } from './product-ready.mjs';
+import { productSignature, isStale, retryable } from './product-ready.mjs';
 
 const [queueFile, catalogFile, outFile] = process.argv.slice(2);
 if (!outFile) throw Error('Usage: refresh-links.mjs QUEUE_JSON DB_SNAPSHOT OUTPUT_JSON');
@@ -122,8 +122,7 @@ async function readProduct(uri, source) {
   }
   throw last;
 }
-for (const item of queue) {
-  if (output.some(r => r.queue_id === item.id && r.status === 'observed')) continue;
+async function collectItem(item) {
   const expected = catalog.find(r => r.id === item.liquor_id);
   const result = { queue_id: item.id, liquor_id: item.liquor_id, source: item.source, product_url: item.product_url,
     expected_name: expected?.product_name, status: 'pending' };
@@ -146,10 +145,27 @@ for (const item of queue) {
     }
     result.review_required = true;
   } catch (error) { result.status = 'review'; result.reason = error.message; }
+  return result;
+}
+const log = (result, extra = {}) => console.log(JSON.stringify({ ...extra, total: queue.length, name: result.name || result.expected_name,
+  status: result.status, price: result.displayed_price, identity: result.identity_matches, reason: result.reason }));
+let loggedOut = false;
+for (const item of queue) {
+  if (output.some(r => r.queue_id === item.id && r.status === 'observed')) continue;
+  const result = await collectItem(item);
   output.push(result);
   save();
-  console.log(JSON.stringify({ index: output.length, total: queue.length, name: result.name || result.expected_name,
-    status: result.status, price: result.displayed_price, identity: result.identity_matches, reason: result.reason }));
+  log(result, { index: output.length });
+  if (result.reason === 'emart_login_required') { loggedOut = true; break; }
+}
+// 일시적인 실패(앱이 늦게 뜸, 화면 읽기 시간 초과)는 끝에서 한 번만 다시 읽는다.
+for (const failed of loggedOut ? [] : output.filter(retryable)) {
+  const item = queue.find(row => row.id === failed.queue_id);
+  if (!item) continue;
+  const result = await collectItem(item);
+  output[output.indexOf(failed)] = result;
+  save();
+  log(result, { retry: true });
   if (result.reason === 'emart_login_required') break;
 }
 if (output.some(row => !['observed','unpriced'].includes(row.status))) process.exitCode = 2;
