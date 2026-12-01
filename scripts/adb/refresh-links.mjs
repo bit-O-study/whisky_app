@@ -6,7 +6,9 @@ import { device } from './device.mjs';
 import { detailAccessIssue, recoverExistingSession } from './detail-access.mjs';
 import { activeScreen, parseNodes, visible } from './winegrab-parser.mjs';
 import { identityName, volumeFromName } from './validate.mjs';
-import { listedPrice, pickupState } from './price-details.mjs';
+import { listedPrice, pickupState, splitMergedBadges } from './price-details.mjs';
+import { notOnSaleButton } from './popup.mjs';
+import { productSignature, isStale, retryable } from './product-ready.mjs';
 
 const [queueFile, catalogFile, outFile] = process.argv.slice(2);
 if (!outFile) throw Error('Usage: refresh-links.mjs QUEUE_JSON DB_SNAPSHOT OUTPUT_JSON');
@@ -47,6 +49,7 @@ async function capture() {
     return run(['exec-out', 'uiautomator', 'dump', '/dev/tty']);
 }
 const tap = node => {const [a,b,c,d]=node.box;run(['shell','input','tap',String(Math.round((a+c)/2)),String(Math.round((b+d)/2))]);};
+let previous = null; // 직전에 읽은 상품 화면
 async function readProduct(uri, source) {
   const open = async () => {
     run(['shell','input','keyevent','224']);
@@ -59,19 +62,46 @@ async function readProduct(uri, source) {
     try { return activeScreen(xml).nodes.filter(n=>visible(n)); }
     catch { return parseNodes(xml).filter(n=>visible(n)); }
   };
+  // 늦게 뜬 팝업이 여러 장일 수 있다. 하나도 안 남을 때까지 닫는다.
+  const dismissPopups = async () => {
+    for(let i=0;i<5;i++) { const button=notOnSaleButton(await screen()); if(!button)return; tap(button); await sleep(2000); }
+  };
+  // 상품이 다 뜨거나, 팝업·로그인 안내가 나올 때까지 다시 열지 않고 기다린다.
+  const waitForProduct = async () => {
+    let nodes=[];
+    for(let i=0;i<10;i++) {
+      nodes=await screen();
+      const texts=splitMergedBadges(nodes.filter(n=>n.text).map(n=>n.text));
+      if(notOnSaleButton(nodes)||detailAccessIssue(texts))return nodes;
+      const signature=productSignature(texts,source);
+      if(signature&&!isStale(signature,previous,uri))return nodes;
+      await sleep(2000);
+    }
+    return nodes;
+  };
+  try { await dismissPopups(); } catch {}
   await open();
-  let last;
+  let last, popupSeen=false;
   for(let attempt=0;attempt<3;attempt++) {
     try {
-      let nodes=await screen();
+      let nodes=await waitForProduct();
+      if(notOnSaleButton(nodes)) {
+        await dismissPopups();
+        // 앞 상품의 늦은 팝업일 수 있다. 다시 열어도 뜰 때만 판매 중지로 본다.
+        if(!popupSeen){popupSeen=true;attempt--;await sleep(3000);await open();continue;}
+        throw Error('not_on_sale');
+      }
       nodes=await recoverExistingSession(nodes,{tap:async n=>{tap(n);await sleep(3500);},capture:screen,reopen:open});
-      const texts=nodes.filter(n=>n.text).map(n=>n.text);
+      const texts=splitMergedBadges(nodes.filter(n=>n.text).map(n=>n.text));
       if(detailAccessIssue(texts))throw Error('emart_login_required');
       if(!texts.includes('상품 정보'))throw Error('Product detail not opened');
       const retailer=texts.indexOf(source==='EMART'?'이마트':'트레이더스');
       if(retailer<0)throw Error('Missing retailer badge');
       const name=texts.slice(retailer+1).find(t=>volumeFromName(t));
       if(!name)throw Error('Missing product/price');
+      const signature=productSignature(texts,source);
+      if(signature&&isStale(signature,previous,uri))throw Error('previous_product_still_shown');
+      previous={key:uri,signature};
       if(texts.includes('온라인 품절')&&!texts.includes('판매가'))return {name,volume_ml:volumeFromName(name),
         availability:'unavailable',detail_text:texts,observed_at:new Date().toISOString(),status:'unpriced',reason:'online_sold_out'};
       let discount_text;
@@ -88,12 +118,11 @@ async function readProduct(uri, source) {
       return {name,volume_ml:volumeFromName(name),...pricing,discount_text,detail_text:texts,
         availability:pickupState(texts),conditions:pricing.deductions?.filter(d=>d.label!=='가격할인')||[],
         observed_at:new Date().toISOString(),status:'observed'};
-    }catch(error){last=error;if(error.message==='emart_login_required')throw error;if(attempt<2){await sleep(1000);await open();}}
+    }catch(error){last=error;if(error.message==='emart_login_required'||error.message==='not_on_sale')throw error;if(attempt<2){await sleep(1000);await open();}}
   }
   throw last;
 }
-for (const item of queue) {
-  if (output.some(r => r.queue_id === item.id && r.status === 'observed')) continue;
+async function collectItem(item) {
   const expected = catalog.find(r => r.id === item.liquor_id);
   const result = { queue_id: item.id, liquor_id: item.liquor_id, source: item.source, product_url: item.product_url,
     expected_name: expected?.product_name, status: 'pending' };
@@ -116,10 +145,27 @@ for (const item of queue) {
     }
     result.review_required = true;
   } catch (error) { result.status = 'review'; result.reason = error.message; }
+  return result;
+}
+const log = (result, extra = {}) => console.log(JSON.stringify({ ...extra, total: queue.length, name: result.name || result.expected_name,
+  status: result.status, price: result.displayed_price, identity: result.identity_matches, reason: result.reason }));
+let loggedOut = false;
+for (const item of queue) {
+  if (output.some(r => r.queue_id === item.id && r.status === 'observed')) continue;
+  const result = await collectItem(item);
   output.push(result);
   save();
-  console.log(JSON.stringify({ index: output.length, total: queue.length, name: result.name || result.expected_name,
-    status: result.status, price: result.displayed_price, identity: result.identity_matches, reason: result.reason }));
+  log(result, { index: output.length });
+  if (result.reason === 'emart_login_required') { loggedOut = true; break; }
+}
+// 일시적인 실패(앱이 늦게 뜸, 화면 읽기 시간 초과)는 끝에서 한 번만 다시 읽는다.
+for (const failed of loggedOut ? [] : output.filter(retryable)) {
+  const item = queue.find(row => row.id === failed.queue_id);
+  if (!item) continue;
+  const result = await collectItem(item);
+  output[output.indexOf(failed)] = result;
+  save();
+  log(result, { retry: true });
   if (result.reason === 'emart_login_required') break;
 }
 if (output.some(row => !['observed','unpriced'].includes(row.status))) process.exitCode = 2;

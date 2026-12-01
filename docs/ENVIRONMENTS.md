@@ -28,7 +28,7 @@
   보조 운영 기능
 
 ## Deployment Notes
-- 롯데온 일일 작업: `.github/workflows/lotteon-daily.yml`, 매일 09:00 KST. Playwright → GitHub OIDC → 운영 Next.js 내부 적재 API → 서버 전용 RPC. GitHub에 DB 시크릿을 추가하지 않는다. 웹서버의 기존 Supabase 서버 키를 사용한다. 기본 브랜치 반영·운영 배포·첫 수동 실행 성공으로 활성화를 확인한다.
+- 롯데온 일일 작업: `.github/workflows/lotteon-daily.yml`, 매일 09:17 KST. Playwright → GitHub OIDC → 운영 Next.js 내부 적재 API → 서버 전용 RPC. GitHub에 DB 시크릿을 추가하지 않는다. 웹서버의 기존 Supabase 서버 키를 사용한다. 기본 브랜치 반영·운영 배포·첫 수동 실행 성공으로 활성화를 확인한다.
 - Playwright 원자적 저장 RPC: `backend/crawler-playwright/sql/ingest_existing_liquor.sql`. 서버 역할만 실행할 수 있으며 2026-10-23 사용자 승인 후 운영 DB에 반영했다.
 - Next.js는 현재 Vercel 배포를 전제로 한 메타데이터와 계측 설정이 일부 반영돼 있다.
 - crawler와 backend/api는 로컬/서버 환경에서 별도 프로세스로 실행된다.
@@ -65,3 +65,6 @@
 ## Windows server
 
 See [deployment operations](setup/windows-server.md). GitHub Actions builds main; the dedicated non-administrator runner deploys the resulting artifact. Existing crawler runner remains unchanged.
+
+## 롯데온 예약 누락 점검
+09:17 KST GitHub 예약은 UTC cron으로 명시한다. PC의 WhiskyLotteonDailyWatchdog가 09:30 이후 5분마다 전체 완료 기록과 GitHub 실행 상태를 확인하고 누락 시 main 전체 작업을 요청한다. 진행 중 작업·당일 성공 기록·15분 요청 간격·하루 최대 3회 제한으로 중복을 방지한다. 설치/중지 방법은 scripts/runner/README.md를 따른다.
