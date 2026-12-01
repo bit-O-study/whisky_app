@@ -6,7 +6,7 @@ import { device } from './device.mjs';
 import { detailAccessIssue, recoverExistingSession } from './detail-access.mjs';
 import { activeScreen, parseNodes, visible } from './winegrab-parser.mjs';
 import { identityName, volumeFromName } from './validate.mjs';
-import { listedPrice, pickupState } from './price-details.mjs';
+import { listedPrice, pickupState, splitMergedBadges } from './price-details.mjs';
 import { notOnSaleButton } from './popup.mjs';
 
 const [queueFile, catalogFile, outFile] = process.argv.slice(2);
@@ -70,7 +70,7 @@ async function readProduct(uri, source) {
       const popup=notOnSaleButton(nodes);
       if(popup){tap(popup);await sleep(1000);throw Error('not_on_sale');}
       nodes=await recoverExistingSession(nodes,{tap:async n=>{tap(n);await sleep(3500);},capture:screen,reopen:open});
-      const texts=nodes.filter(n=>n.text).map(n=>n.text);
+      const texts=splitMergedBadges(nodes.filter(n=>n.text).map(n=>n.text));
       if(detailAccessIssue(texts))throw Error('emart_login_required');
       if(!texts.includes('상품 정보'))throw Error('Product detail not opened');
       const retailer=texts.indexOf(source==='EMART'?'이마트':'트레이더스');

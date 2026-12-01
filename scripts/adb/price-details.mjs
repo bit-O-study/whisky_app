@@ -40,3 +40,6 @@ export function pickupState(texts) {
   if(texts.some(t=>/품절|픽업불가/.test(t)))return 'unavailable';
   return texts.some(t=>/픽업가능/.test(t))?'available':'unknown';
 }
+
+// 에뮬레이터는 나란한 두 매장 배지를 "이마트트레이더스" 한 글자 덩어리로 읽는다(휴대폰은 따로).
+export const splitMergedBadges = texts => texts.flatMap(text => text === '이마트트레이더스' ? ['이마트', '트레이더스'] : [text]);
