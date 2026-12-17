@@ -23,7 +23,16 @@
 현행 catalog-browse-and-search.md는 추천을 비범위로 명시하지만 작업 트리에는 FlavorRecommendations가 있다. 본 제안은 현행 계약을 자동 변경하지 않는다. 운영 DB 특성 척도와 커버리지는 구현 전에 확인해야 한다.
 
 ## 상세 보고서
+- [PC·모바일 클릭형 UI 시안](https://whisky-food-pairing-report-dec17.happy-birch-6426.chatgpt.site/ui.html) — 홈 진입, 음식 선택, 회/육류 추천, 판매처 펼침
 - [인터랙티브 웹 보고서](https://whisky-food-pairing-report-dec17.happy-birch-6426.chatgpt.site) — 소유자 비공개 Sites
 - 독립 소스: reports/food-pairing-site (별도 Sites Git 저장소)
 - 데모는 가상 스타일 예시이며 실제 상품·재고·가격 조회가 아니다.
 - 참고: [Deanston](https://deanstonmalt.com/en-us/blogs/news/whisky-and-food-pairing), [Drinks Ireland](https://www.ibec.ie/drinksireland/irish-whiskey/campaigns/depth-and-diversity/irish-whiskey-and-food-pairings). 한국 음식별 규칙은 검수 전 가설이다.
+
+## 삽입 위치와 UI 제안
+- `CatalogPageClient`의 `compare-header` 안에서 브랜드·검색 행 아래에 높이 48px(모바일 44~48px)의 `가격 비교 / 음식으로 찾기` 탐색 탭을 추가한다. 기본은 가격 비교다.
+- 가격 비교 `/`와 음식 탐색 `/pairing?food=...`는 동일 헤더를 공유한다. 모드별 검색어·필터를 분리 보관하고 URL/뒤로가기로 복원한다.
+- 음식 모드에서 헤더 입력의 라벨·placeholder를 음식 검색으로 변경한다. 첫 화면은 음식 분류 4개(시안)와 자주 찾는 음식 칩이다.
+- 추천 결과는 기존 상품 행을 재사용하고 음식 기준 설명·세부 음식 칩·추천 이유 한 줄을 추가한다. 상품명은 상세, 가격 비교는 판매처 표 펼침이다.
+- PC는 왼쪽 조리·소스/피트/예산 필터, 모바일은 한 줄 선택 상자로 표현한다. 함께하는 서비스와 하단 보조 추천 영역의 기존 역할을 유지한다.
+- UI 시안의 상품명·가격·추천 문구는 검토용 fixture이며 실제 가격·추천 또는 재고를 의미하지 않는다. 세부 음식 변경은 라벨을 보여주는 개념 시연이며, 운영의 실제 랭킹은 앞선 검수 규칙 설계에 따른다.
