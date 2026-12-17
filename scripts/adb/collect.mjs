@@ -11,9 +11,9 @@ import { homePromoCloseButton } from './popup.mjs';
 const options = {};
 for (let i = 2; i < process.argv.length; i++) {
   const key = process.argv[i];
-  if (!['--adb', '--serial', '--sources', '--max-pages', '--out', '--resume', '--sort', '--review-name', '--links', '--help'].includes(key))
+  if (!['--adb', '--serial', '--sources', '--max-pages', '--out', '--resume', '--sort', '--review-name', '--links', '--restart-app', '--help'].includes(key))
     throw new Error(`알 수 없는 옵션: ${key}`);
-  options[key.slice(2)] = ['--resume', '--help', '--links'].includes(key) ? true : process.argv[++i];
+  options[key.slice(2)] = ['--resume', '--help', '--links', '--restart-app'].includes(key) ? true : process.argv[++i];
 }
 if (options.help) {
   console.log('node scripts/adb/collect.mjs [--adb PATH] [--serial SERIAL] [--sources EMART,TRADERS] [--max-pages 200] [--out DIRECTORY] [--resume] [--sort newest|sales] [--review-name NAME]');
@@ -33,7 +33,8 @@ const candidates = [options.adb, process.env.ADB_PATH,
   path.join(os.homedir(), 'android-sdk/platform-tools/adb.exe'),
   path.join(os.homedir(), 'AppData/Local/Android/Sdk/platform-tools/adb.exe')].filter(Boolean);
 const adb = candidates.find(p => fs.existsSync(p)) ?? 'adb';
-const exec = args => execFileSync(adb, args, { timeout: 25000, maxBuffer: 24 * 1024 * 1024, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const adbTimeout = Number(process.env.ADB_TIMEOUT_MS) || 25000;
+const exec = args => execFileSync(adb, args, { timeout: adbTimeout, maxBuffer: 24 * 1024 * 1024, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const devices = exec(['devices']).split(/\r?\n/).map(s => s.match(/^(\S+)\s+device$/)?.[1]).filter(Boolean);
 const serial = options.serial ?? (devices.length === 1 ? devices[0] : null);
 if (!serial || !devices.includes(serial)) throw new Error('USB 디버깅 승인된 기기 1대를 연결하거나 --serial을 지정하세요.');
@@ -80,8 +81,8 @@ async function capture(allowShare = false) {
   }
   throw error;
 }
-async function tap(node) {
-  if (!node || !visible(node)) throw new Error('필요한 메뉴를 찾지 못했습니다. 와인그랩 홈 또는 위스키 목록을 열어주세요.');
+async function tap(node, what = '') {
+  if (!node || !visible(node)) throw new Error(`필요한 메뉴를 찾지 못했습니다${what ? `(${what})` : ''}. 와인그랩 홈 또는 위스키 목록을 열어주세요.`);
   const [x1, y1, x2, y2] = node.box;
   run(['shell', 'input', 'tap', String(Math.round((x1 + x2) / 2)), String(Math.round((y1 + y2) / 2))]);
   await sleep(650);
@@ -90,11 +91,13 @@ async function tap(node) {
 async function collectLink(product, xml) {
   await tap(activeScreen(xml).nodes.find(n => n['content-desc'] === product.raw_text && visible(n)));
   const detail = activeScreen(await capture()).nodes;
+  const compact = v => (v || '').normalize('NFKC').replace(/\s+/g, '');
+  const detailConfirmed = detail.some(n => compact(n.text) === compact(product.name) || compact(n['content-desc']) === compact(product.name));
   await tap(detail.find(n => (n.text === '공유하기' || n['content-desc'] === '공유하기') && visible(n)));
   const menu = parseNodes(await capture());
   await tap(menu.find(n => n.text === '더보기' && visible(n)));
   // Only inspect the preview URL/title. Never select a share recipient or save contacts.
-  const url = readSharedLink(await capture(true), product.name);
+  const url = readSharedLink(await capture(true), product.name, { detailConfirmed });
   run(['shell', 'input', 'keyevent', '4']);
   await sleep(400);
   const closed = parseNodes(await capture());
@@ -106,25 +109,64 @@ async function collectLink(product, xml) {
   if (!extractProducts(list).some(p => p.key === product.key)) throw Error('상세 링크 수집 후 목록 복귀 실패');
   return { url, xml: list };
 }
-async function openSource(source) {
-  let xml = await capture();
-  let { nodes, root } = activeScreen(xml);
+async function closePopups(xml) {
   for (let i = 0; i < 4; i++) {
-    const close = homePromoCloseButton(nodes);
+    const close = homePromoCloseButton(activeScreen(xml).nodes);
     if (!close) break;
-    await tap(close);
+    await tap(close, '팝업 닫기');
+    await sleep(1500);
     xml = await capture();
-    ({ nodes, root } = activeScreen(xml));
   }
+  return xml;
+}
+// Poll until a node matching find appears on the active screen, closing popups.
+async function waitFor(find, what, timeout = 60000) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    try {
+      const xml = await closePopups(await capture());
+      if (activeScreen(xml).nodes.some(find)) return xml;
+    } catch (error) { if (Date.now() >= end) throw error; }
+    if (Date.now() >= end) throw new Error('화면이 준비되지 않았습니다(' + what + ').');
+    await sleep(3000);
+  }
+}
+const labelled = (n, label) => (n['content-desc'] === label || n.text === label) && visible(n);
+// Start from a fresh app task: retained background WebViews make in-app
+// navigation unreliable on the emulator. Login is kept in app storage.
+async function restartToWhisky() {
+  run(['shell', 'am', 'force-stop', 'com.emart.today']);
+  await sleep(2000);
+  run(['shell', 'monkey', '-p', 'com.emart.today', '-c', 'android.intent.category.LAUNCHER', '1']);
+  await sleep(10000);
+  const home = n => labelled(n, '와인그랩') && n.clickable === 'true';
+  let xml = await waitFor(home, '앱 홈', 120000);
+  await tap(activeScreen(xml).nodes.find(home), '와인그랩');
+  xml = await waitFor(n => labelled(n, '위스키'), '와인그랩 홈');
+  await tap(activeScreen(xml).nodes.find(n => labelled(n, '위스키')), '위스키');
+  return waitFor(n => ['이마트', '트레이더스'].includes(n.text) && n.class === 'android.widget.ToggleButton' && visible(n), '위스키 목록');
+}
+async function openSource(source) {
+  if (options['restart-app']) {
+    const xml = await restartToWhisky();
+    const label = source === 'EMART' ? '이마트' : '트레이더스';
+    await tap(activeScreen(xml).nodes.find(n => n.text === label && n.class === 'android.widget.ToggleButton' && visible(n)), label + ' 필터');
+    await sleep(3000);
+    return capture();
+  }
+  let xml = await closePopups(await capture());
+  let { nodes, root } = activeScreen(xml);
   const detailHome = nodes.find(n => n['content-desc'] === '홈으로 이동' && visible(n));
   if (detailHome) {
-    await tap(detailHome);
-    xml = await capture();
+    await tap(detailHome, '홈으로 이동');
+    await sleep(2000);
+    xml = await closePopups(await capture());
     ({ nodes, root } = activeScreen(xml));
   }
   const winegrab = nodes.find(n => n['content-desc'] === '와인그랩' && n.clickable === 'true' && visible(n));
   if (winegrab) {
-    await tap(winegrab);
+    await tap(winegrab, '와인그랩');
+    await sleep(4000);
     xml = await capture();
     ({ nodes, root } = activeScreen(xml));
   }
@@ -135,23 +177,24 @@ async function openSource(source) {
     ({ nodes, root } = activeScreen(xml));
   }
   if (nodes.some(n => n.text === '카테고리')) {
-    await tap(nodes.find(n => n['content-desc'] === '홈' && visible(n) && n.box[1] > root.box[3] * .7));
+    await tap(nodes.find(n => n['content-desc'] === '홈' && visible(n) && n.box[1] > root.box[3] * .7), '하단 홈');
     xml = await capture();
     nodes = activeScreen(xml).nodes;
   }
-  await tap(nodes.find(n => n['content-desc'] === '위스키' && visible(n)));
+  // 앱 버전에 따라 메뉴 이름이 content-desc 또는 text에 있다.
+  await tap(nodes.find(n => (n['content-desc'] === '위스키' || n.text === '위스키') && visible(n)), '위스키');
   xml = await capture();
   nodes = activeScreen(xml).nodes;
   const label = source === 'EMART' ? '이마트' : '트레이더스';
-  await tap(nodes.find(n => n.text === label && n.class === 'android.widget.ToggleButton' && visible(n)));
+  await tap(nodes.find(n => n.text === label && n.class === 'android.widget.ToggleButton' && visible(n)), label + ' 필터');
   xml = await capture();
   if (options.sort === 'sales') {
     nodes = activeScreen(xml).nodes;
     const sort = nodes.find(n => ['신상품순', '판매량순', '낮은가격순', '높은가격순'].includes(n.text) && visible(n));
     if (sort?.text !== '판매량순') {
-      await tap(sort);
+      await tap(sort, '정렬');
       const menu = parseNodes(await capture());
-      await tap(menu.find(n => n.text === '판매량순' && n.clickable === 'true' && visible(n)));
+      await tap(menu.find(n => n.text === '판매량순' && n.clickable === 'true' && visible(n)), '판매량순');
       xml = await capture();
     }
   }

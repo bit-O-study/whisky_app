@@ -40,3 +40,9 @@ test('scrolled category header can be offscreen while rows remain readable', () 
  const hiddenHeading = n('text="카테고리" bounds="[0,0][0,0]"');
  assert.equal(extractProducts(xml(view(hiddenHeading + badge + row()))).length, 1);
 });
+
+test('a background age-check WebView is not chosen as the active screen', () => {
+  const xml = `<hierarchy><node class="android.webkit.WebView" bounds="[0,128][720,1708]"><node text="카테고리" bounds="[0,150][720,200]"/></node>` +
+    `<node class="android.webkit.WebView" bounds="[0,128][720,1708]"><node text="본인확인" bounds="[180,128][540,244]"/><node text="휴대폰 인증하기" bounds="[0,1596][720,1708]"/></node></hierarchy>`;
+  assert.ok(activeScreen(xml).nodes.some(n => n.text === '카테고리'));
+});

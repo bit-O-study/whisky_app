@@ -32,7 +32,12 @@ export function activeScreen(xml) {
   const all = parseNodes(xml);
   // Android retains background WebViews in the hierarchy. Only the last visible
   // WebView is eligible; never fall back to a background category page.
-  const root = all.filter(n => n.class === 'android.webkit.WebView' && visible(n)).at(-1);
+  const within = (n, root) => { for (let p = n; p; p = p.parent) if (p === root) return true; return false; };
+  // The emulator keeps an age-check WebView ('본인확인' + '휴대폰 인증하기') in the
+  // hierarchy behind the page that is actually shown. It is never the list page.
+  const ageCheck = root => all.some(n => within(n, root) && n.text === '본인확인')
+    && all.some(n => within(n, root) && n.text === '휴대폰 인증하기');
+  const root = all.filter(n => n.class === 'android.webkit.WebView' && visible(n) && !ageCheck(n)).at(-1);
   if (!root) throw new Error('와인그랩 WebView가 없습니다. 로그인 후 와인그랩을 열어주세요.');
   const nodes = all.filter(n => {
     for (let p = n; p; p = p.parent) if (p === root) return true;
