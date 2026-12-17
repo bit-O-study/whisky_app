@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { activeScreen, extractProducts, visible, parseNodes } from './winegrab-parser.mjs';
 import { readSharedLink } from './share-link.mjs';
+import { homePromoCloseButton } from './popup.mjs';
 
 const options = {};
 for (let i = 2; i < process.argv.length; i++) {
@@ -108,6 +109,13 @@ async function collectLink(product, xml) {
 async function openSource(source) {
   let xml = await capture();
   let { nodes, root } = activeScreen(xml);
+  for (let i = 0; i < 4; i++) {
+    const close = homePromoCloseButton(nodes);
+    if (!close) break;
+    await tap(close);
+    xml = await capture();
+    ({ nodes, root } = activeScreen(xml));
+  }
   const detailHome = nodes.find(n => n['content-desc'] === '홈으로 이동' && visible(n));
   if (detailHome) {
     await tap(detailHome);

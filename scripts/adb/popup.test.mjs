@@ -12,3 +12,12 @@ test('an ordinary confirm button is left alone', () => {
 test('popup text without a clickable confirm is not tapped', () => {
   assert.equal(notOnSaleButton([{ text: '현재 판매중이 아닌 상품입니다.' }, { text: '확인', clickable: 'false' }]), null);
 });
+
+test('home promotion popup is closed only when its own buttons are present', async () => {
+  const { homePromoCloseButton } = await import('./popup.mjs');
+  const close = { text: '닫기', clickable: 'true' };
+  assert.equal(homePromoCloseButton([{ text: '오늘은 그만 보기', clickable: 'true' }, close]), close);
+  assert.equal(homePromoCloseButton([close]), null);
+  const later = { text: '나중에 받을게요', clickable: 'true' };
+  assert.equal(homePromoCloseButton([later, { text: '지금 받을게요', clickable: 'true' }]), later);
+});
