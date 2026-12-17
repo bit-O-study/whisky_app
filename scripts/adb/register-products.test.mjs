@@ -19,3 +19,16 @@ test('invalid volume and ambiguous identity require review', () => {
   const row = { product_name: p.name, volume_ml: 700 };
   assert.equal(registrationPlan([p], [row, row])[0].action, 'review');
 });
+test('catalog rows spelled without generic words count as existing', () => {
+  const app = { ...p, name: '글렌피딕 12년 싱글몰트 위스키 700ml', raw_text: '글렌피딕 12년 싱글몰트 위스키 700ml 판매가 70,000 원' };
+  assert.equal(registrationPlan([app], [{ id: 9, product_name: '글렌피딕12년', volume_ml: 700 }])[0].action, 'existing');
+  assert.equal(registrationPlan([app], [{ id: 9, product_name: '글렌피딕12년', volume_ml: 750 }])[0].action, 'insert');
+  const the = { ...p, name: '더 글렌리벳 15년 700ml', raw_text: '더 글렌리벳 15년 700ml 판매가 1 원' };
+  assert.equal(registrationPlan([the], [{ id: 3, normalized_name: '글렌리벳 15년', volume_ml: 700 }])[0].action, 'existing');
+});
+test('brandy listed in the whisky category is held for review', () => {
+  const b = { ...p, name: '세인트레미 VSOP 700ml', raw_text: '세인트레미 VSOP 700ml 판매가 39,800 원' };
+  assert.equal(registrationPlan([b], [])[0].action, 'review_not_whisky');
+  const w = { ...p, name: '더 글렌리벳 12년 럼&버번 CS 700ml', raw_text: '더 글렌리벳 12년 럼&버번 CS 700ml 판매가 1 원' };
+  assert.equal(registrationPlan([w], [])[0].action, 'insert');
+});

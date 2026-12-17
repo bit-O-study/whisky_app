@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Check device, collect only, or collect and apply validated prices
+        description: Check device, collect or apply registered-link prices, or discover and register missing app whiskies
         type: choice
-        options: [inspect, collect, apply, screen, login_prepare, login_submit]
+        options: [inspect, collect, apply, screen, login_prepare, login_submit, discover, register_plan, register_apply]
         default: inspect
         required: true
       evidence_public_key:
@@ -67,6 +67,15 @@ jobs:
           path: artifacts/adb/automation/ci-summary.json
           if-no-files-found: warn
           retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always() && (inputs.mode == 'discover' || inputs.mode == 'register_plan' || inputs.mode == 'register_apply')
+        with:
+          name: adb-discovery-${{ github.run_id }}
+          path: |
+            artifacts/adb/automation/discovered-products.json
+            artifacts/adb/automation/registration-summary.json
+          if-no-files-found: warn
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always() && (inputs.mode == 'screen' || inputs.mode == 'login_prepare')
         with:
