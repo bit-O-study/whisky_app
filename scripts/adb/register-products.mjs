@@ -8,7 +8,7 @@ import { database } from './database.mjs';
 // decides whether a product already exists; inserted names stay as observed.
 const GENERIC = ['싱글몰트', '싱글그레인', '블렌디드', '스카치', '버번', '버본', '아메리칸', '아이리시', '재패니즈',
   '위스키', 'whisky', 'whiskey', '몰트'];
-const NOT_WHISKY = ['vsop', 'xo', '꼬냑', '코냑', '브랜디', '레미마틴', '까뮤', '세인트레미', '헤네시', '진', '보드카', '럼', '데킬라'];
+const NOT_WHISKY = ['vsop', 'xo', 'xxo', '꼬냑', '코냑', '브랜디', '레미마틴', '까뮤', '세인트레미', '헤네시', '하디', '진', '보드카', '럼', '데킬라', '리큐르'];
 export function coreName(name) {
   let s = identityName(name).replace(/[-_.,'’&·]/g, '');
   for (const w of GENERIC) s = s.replaceAll(w, '');
@@ -16,7 +16,7 @@ export function coreName(name) {
 }
 const nameTokens = name => name.normalize('NFKC').toLowerCase().split(/[\s()[\]{}]+/).filter(Boolean);
 export const looksNotWhisky = name => nameTokens(name).some(t => NOT_WHISKY.includes(t))
-  || ['꼬냑', '코냑', '브랜디', '레미마틴', '세인트레미', '헤네시', '까뮤'].some(w => name.includes(w));
+  || ['꼬냑', '코냑', '브랜디', '레미마틴', '세인트레미', '헤네시', '까뮤', '델라망', '테세롱', '서던 컴포트', '서던컴포트'].some(w => name.includes(w));
 
 // Product discovery is independent of price publication. Conditional prices
 // must not prevent a real product from entering the catalog.

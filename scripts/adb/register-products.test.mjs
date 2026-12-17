@@ -29,6 +29,10 @@ test('catalog rows spelled without generic words count as existing', () => {
 test('brandy listed in the whisky category is held for review', () => {
   const b = { ...p, name: '세인트레미 VSOP 700ml', raw_text: '세인트레미 VSOP 700ml 판매가 39,800 원' };
   assert.equal(registrationPlan([b], [])[0].action, 'review_not_whisky');
+  const d = { ...p, name: '델라망 XXO 오르다주 700ml', raw_text: '델라망 XXO 오르다주 700ml 판매가 1 원' };
+  assert.equal(registrationPlan([d], [])[0].action, 'review_not_whisky');
+  for (const name of ['하디 노스 도르 700ml', '서던 컴포트 오리지널 750ml'])
+    assert.equal(registrationPlan([{ ...p, name, raw_text: name + ' 판매가 1 원', volume_ml: Number(name.match(/(\d+)ml/)[1]) }], [])[0].action, 'review_not_whisky');
   const w = { ...p, name: '더 글렌리벳 12년 럼&버번 CS 700ml', raw_text: '더 글렌리벳 12년 럼&버번 CS 700ml 판매가 1 원' };
   assert.equal(registrationPlan([w], [])[0].action, 'insert');
 });
