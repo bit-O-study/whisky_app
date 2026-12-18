@@ -21,7 +21,7 @@ const writeSummary = summary => {
 };
 if (mode === 'discover') {
   fs.mkdirSync(discovery, { recursive: true });
-  const result = spawnSync(process.execPath, ['scripts/adb/collect.mjs', '--links', '--resume', '--sort', 'sales',
+  const result = spawnSync(process.execPath, ['scripts/adb/collect.mjs', '--links', '--resume', '--restart-app',
     '--sources', 'EMART,TRADERS', '--max-pages', '2000', '--out', discovery, '--serial', process.env.ADB_SERIAL],
   { stdio: 'inherit', windowsHide: true, timeout: 105 * 60000, killSignal: 'SIGINT' });
   const read = name => { try { return JSON.parse(fs.readFileSync(path.join(discovery, name), 'utf8')); } catch { return null; } };
