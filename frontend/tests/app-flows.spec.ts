@@ -220,9 +220,8 @@ test("catalog search shows filtered result count", async ({ page }) => {
   await expect(page.getByRole("link", { name: "위스키다모아" })).toHaveAttribute("href", "/");
 
   const searchBox = page.getByPlaceholder(SEARCH_PLACEHOLDER);
-  const searchResponse = page.waitForResponse(response => response.url().includes("/api/liquors/search?q=Macallan") && response.ok());
+  // 전체 목록을 이미 받았으므로 서버를 다시 부르지 않고 브라우저에서 바로 찾는다.
   await searchBox.fill("Macallan");
-  await searchResponse;
 
   await expect(page.getByText('"Macallan" 검색')).toBeVisible();
   await expect(page.getByRole("link", { name: "Macallan 12", exact: true })).toBeVisible();
@@ -267,9 +266,8 @@ test("catalog shows empty search result state", async ({ page }) => {
   await page.goto("/");
 
   const searchBox = page.getByPlaceholder(SEARCH_PLACEHOLDER);
-  const searchResponse = page.waitForResponse(response => response.url().includes("/api/liquors/search?q=Lagavulin") && response.ok());
+  // 전체 목록을 이미 받았으므로 서버를 다시 부르지 않고 브라우저에서 바로 찾는다.
   await searchBox.fill("Lagavulin");
-  await searchResponse;
 
   await expect(page.getByText('"Lagavulin" 결과가 없습니다')).toBeVisible();
   await expect(page.getByText("다른 검색어를 시도해보세요")).toBeVisible();

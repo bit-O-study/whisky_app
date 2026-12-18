@@ -9,11 +9,11 @@ const items = [
 describe("catalog filters", () => {
   it("combines filters and uses subcategory without changing vendor comparisons", () => {
     expect(filterCatalog(items, EMPTY_FILTERS)).toHaveLength(3);
-    const result = filterCatalog(items, { category: "Single Malt", volume: "700", source: "EMART" });
+    const result = filterCatalog(items, { ...EMPTY_FILTERS, category: "Single Malt", volume: "700", source: "EMART" });
     expect(result.map(item => item.id)).toEqual([1]);
     expect(result[0].vendors).toHaveLength(2);
-    expect(filterCatalog(items, { category: "Bourbon", volume: "700", source: "" })).toEqual([]);
-    expect(filterCatalog(items, { category: "Bourbon", volume: "1000", source: "LOTTEON" }).map(item => item.id)).toEqual([2]);
+    expect(filterCatalog(items, { ...EMPTY_FILTERS, category: "Bourbon", volume: "700", source: "" })).toEqual([]);
+    expect(filterCatalog(items, { ...EMPTY_FILTERS, category: "Bourbon", volume: "1000", source: "LOTTEON" }).map(item => item.id)).toEqual([2]);
   });
   it("only offers collected, unique metadata and does not invent timestamps", () => {
     expect(catalogFilterOptions(items)).toEqual({ categories: ["버번", "싱글몰트"], volumes: [700, 1000], sources: ["EMART", "LOTTEON"] });

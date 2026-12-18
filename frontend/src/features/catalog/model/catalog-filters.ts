@@ -1,4 +1,6 @@
 import type { CatalogCardItem } from "./catalog";
+import { ageYears } from "./catalog-search";
+import { priceSummary } from "./liquor-detail";
 export const SOURCE_LABELS: Record<string, string> = { EMART: "이마트", LOTTEON: "롯데온", EMART_TRADERS: "트레이더스", COSTCO: "코스트코" };
 export const sourceLabel = (source: string) => SOURCE_LABELS[source] ?? source;
 const CATEGORY_LABELS: Record<string, string> = {
@@ -17,12 +19,52 @@ export function categoryLabel(category: string) {
 function itemCategory(item: CatalogCardItem) {
   return categoryLabel(item.sub_category || "") || categoryLabel(item.category);
 }
-export interface CatalogFilters { category: string; volume: string; source: string }
-export const EMPTY_FILTERS: CatalogFilters = { category: "", volume: "", source: "" };
+export interface CatalogFilters { category: string; volume: string; source: string; price: string; age: string; discount: boolean }
+export const EMPTY_FILTERS: CatalogFilters = { category: "", volume: "", source: "", price: "", age: "", discount: false };
+
+/** 화면에 보이는 최저가(최근 30일 우선). 카드·정렬·가격대 필터가 같은 값을 쓴다. */
+export const shownPrice = (item: CatalogCardItem) => priceSummary(item.vendors).hero?.current_price ?? item.lowest_price ?? 0;
+
+export const PRICE_BANDS = [
+  { value: "under3", label: "3만 원 미만", min: 1, max: 30000 },
+  { value: "3to5", label: "3~5만 원", min: 30000, max: 50000 },
+  { value: "5to10", label: "5~10만 원", min: 50000, max: 100000 },
+  { value: "10to20", label: "10~20만 원", min: 100000, max: 200000 },
+  { value: "20to50", label: "20~50만 원", min: 200000, max: 500000 },
+  { value: "over50", label: "50만 원 이상", min: 500000, max: Number.POSITIVE_INFINITY },
+] as const;
+
+export const AGE_BANDS = [
+  { value: "nas", label: "숙성 표기 없음", test: (age: number | null) => age === null },
+  { value: "le12", label: "12년 이하", test: (age: number | null) => age !== null && age <= 12 },
+  { value: "13to18", label: "13~18년", test: (age: number | null) => age !== null && age >= 13 && age <= 18 },
+  { value: "19plus", label: "19년 이상", test: (age: number | null) => age !== null && age >= 19 },
+] as const;
+
+/** 판매처 중 하나라도 정상가보다 낮게 팔면 할인 중. */
+export const isDiscounted = (item: CatalogCardItem) => item.vendors.some(vendor => vendor.current_price > 0 && vendor.original_price > vendor.current_price);
+
 export function filterCatalog(items: CatalogCardItem[], filters: CatalogFilters) {
+  const band = PRICE_BANDS.find(entry => entry.value === filters.price);
+  const age = AGE_BANDS.find(entry => entry.value === filters.age);
   return items.filter(item => (!filters.category || itemCategory(item) === categoryLabel(filters.category)) &&
     (!filters.volume || String(item.volume) === filters.volume) &&
-    (!filters.source || item.vendors.some(vendor => vendor.source === filters.source)));
+    (!filters.source || item.vendors.some(vendor => vendor.source === filters.source)) &&
+    (!band || (shownPrice(item) >= band.min && shownPrice(item) < band.max)) &&
+    (!age || age.test(ageYears(item.name))) &&
+    (!filters.discount || isDiscounted(item)));
+}
+
+/** 결과 위에 보여 줄 선택된 조건 칩. */
+export function activeFilterChips(filters: CatalogFilters) {
+  const chips: { key: keyof CatalogFilters; label: string }[] = [];
+  if (filters.category) chips.push({ key: "category", label: categoryLabel(filters.category) });
+  if (filters.volume) chips.push({ key: "volume", label: Number(filters.volume).toLocaleString() + "ml" });
+  if (filters.source) chips.push({ key: "source", label: sourceLabel(filters.source) });
+  if (filters.price) chips.push({ key: "price", label: PRICE_BANDS.find(entry => entry.value === filters.price)?.label ?? filters.price });
+  if (filters.age) chips.push({ key: "age", label: AGE_BANDS.find(entry => entry.value === filters.age)?.label ?? filters.age });
+  if (filters.discount) chips.push({ key: "discount", label: "할인 중" });
+  return chips;
 }
 export function catalogFilterOptions(items: CatalogCardItem[]) {
   return {

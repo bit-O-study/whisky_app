@@ -12,10 +12,13 @@ export default function LiquorCard({ liquor, prioritizeImage = false }: { liquor
   // 상세와 같은 기준: 최근 30일 가격이 있으면 그중 최저, 없으면 전체 최저(흐리게)
   const best = priceSummary(liquor.vendors).hero ?? undefined;
   const bestStale = priceFreshness(best?.crawled_at).tone === "stale";
+  // 용량이 다른 상품을 같은 기준으로 비교하도록 100ml 가격을 함께 보여 준다.
+  const shown = best?.current_price ?? liquor.lowest_price;
+  const per100 = shown > 0 && liquor.volume > 0 ? Math.round((shown / liquor.volume) * 100) : 0;
   return <article className="compare-row">
     <div className="compare-product">
       <Link href={"/liquor/" + liquor.id} className="compare-image" tabIndex={-1} aria-hidden="true"><Image src={liquor.image_url || DEFAULT_LIQUOR_IMAGE_URL} alt="" fill sizes="72px" priority={prioritizeImage} className="object-contain" /></Link>
-      <div className="compare-name"><h2><Link href={"/liquor/" + liquor.id}>{liquor.name}</Link></h2><p>{liquor.volume > 0 ? liquor.volume.toLocaleString() + "ml" : "용량 미제공"} · {liquor.alcohol_percent > 0 ? liquor.alcohol_percent + "%" : "도수 미제공"}</p></div>
+      <div className="compare-name"><h2><Link href={"/liquor/" + liquor.id}>{liquor.name}</Link></h2><p>{liquor.volume > 0 ? liquor.volume.toLocaleString() + "ml" : "용량 미제공"} · {liquor.alcohol_percent > 0 ? liquor.alcohol_percent + "%" : "도수 미제공"}{per100 > 0 && <span className="compare-per100"> · 100ml당 {price(per100)}</span>}</p></div>
       <div className="compare-price"><span>최저가</span><strong className={bestStale ? "is-stale" : ""}>{price(best?.current_price ?? liquor.lowest_price)}</strong>{best && <FreshnessChip crawledAt={best.crawled_at} />}</div>
       <div className="compare-meta"><span>판매처 {vendors.length}곳</span><time dateTime={best?.crawled_at || undefined}>{checkedDate(best?.crawled_at) ? checkedDate(best?.crawled_at) + " 확인" : "확인 시각 미제공"}</time></div>
     </div>
