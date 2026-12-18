@@ -21,6 +21,9 @@
   `liquor`, `liquor_price`, `liquor_info` 및 읽기 모델/인덱스
 
 ## 주요 데이터 흐름
+### 음식 기반 추천 (feat/food-pairing 베타)
+`/pairing` UI → Next.js `/api/food-pairings` → 캐시된 카탈로그 후보 → 순수 향미 매칭 모델 → 기존 liquor 카드와 vendors[]. 신규 DB 스키마/쓰기 경로 없이 `features/food-pairing/{model,api,ui}`를 추가한다. [설계 계약](docs/design-docs/food-pairing.md) 참조.
+
 ### 카탈로그 조회
 1. 브라우저가 `frontend/`에 요청한다.
 2. Next.js 서버 계층이 Supabase를 조회한다.

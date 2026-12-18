@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./comparison.css";
+@import "./pairing.css";
 @import "./loading.css";
 
 :root {

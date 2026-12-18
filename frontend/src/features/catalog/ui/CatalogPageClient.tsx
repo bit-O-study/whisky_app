@@ -19,6 +19,7 @@ import SourceRecommendations from "./SourceRecommendations";
 import TodaysRecommendations from "./TodaysRecommendations";
 
 import CatalogFilters from "./CatalogFilters";
+import CatalogNavigation from "./CatalogNavigation";
 import { EMPTY_FILTERS, filterCatalog } from "../model/catalog-filters";
 import { priceSummary } from "../model/liquor-detail";
 
@@ -278,7 +279,7 @@ export default function CatalogPageClient({
       <header className="compare-header"><div className="compare-container header-inner">
         <Link href="/" className="compare-brand" aria-label="위스키다모아"><Image src="/branding/app-icon-v3.png" alt="" width={40} height={40} className="rounded-xl" priority />위스키다모아</Link>
         <div className="compare-search"><label className="sr-only" htmlFor="catalog-search">위스키 · 브랜드 검색</label><span aria-hidden="true">⌕</span><input id="catalog-search" type="search" placeholder="위스키 · 브랜드 검색" value={searchQuery} onChange={event => setSearchQuery(event.target.value)} />{searchQuery && <button type="button" onClick={() => setSearchQuery("")} aria-label="검색어 지우기">×</button>}</div>
-      </div></header>
+      </div><CatalogNavigation current="catalog" /></header>
       <div className="compare-container"><PromoBanner />
         <section className="compare-intro"><div><p className="compare-eyebrow">위스키 가격 비교</p><h1>위스키 가격, 빠르게 비교하세요</h1><p>여러 판매처의 가격을 한눈에. 좋은 위스키를 더 현명하게.</p></div><span>좋은 선택이<br />좋은 시간으로 이어지니까.</span></section>
         <div className="compare-layout"><CatalogFilters items={liquors} value={filters} onChange={setFilters} />

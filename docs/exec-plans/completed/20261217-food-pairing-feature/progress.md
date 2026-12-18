@@ -1,0 +1,14 @@
+# Progress
+- 2026-12-17: feat/food-pairing, .worktrees/food-pairing 생성. 기본 작업 폴더 변경 보존.
+- 데이터 척도가 혼재함: 관리자 0~5, SQL seed 0~100. 자동 추측을 피하고 0~5 범위 특성만 사용하며 하나라도 >5면 해당 상품 자동 추천 제외. 운영 데이터 검수/정규화는 후속.
+- 실상품 조회 + 규칙 기반 베타. 검수 완료나 적합 확률을 주장하지 않는다.
+- 음식 30개/8분류·동의어·0~5 향미 구간 모델, 서버 API/300초 캐시, /pairing 반응형 UI, 기존 카드 재사용 완료.
+- lint, 전체 단위 68개 통과 후 강한 훈연 충돌 규칙 테스트 1개 추가(기능 단위 24개 통과). webpack 프로덕션 빌드 통과.
+- E2E PC1440/모바일390 검색·판매처 비교, 재시도/빈 결과 통과. 캡처에서 레이아웃/가로 넘침 확인. 뒤로가기 이후 입력 테스트 실패 원인 조사 중.
+- worktree node_modules junction은 Turbopack filesystem root 제한에 걸려 로컬 전용 .tmp-pairing-playwright.config.ts로 Webpack 실행. 기본 구성 변경하지 않음.
+- 2026-12-18: 실패한 음식 테스트는 getByLabel의 정확한 문자열 일치가 option 텍스트를 포함한 label을 찾지 못한 문제였음. getByRole(combobox)로 수정. 화면 뒤로가기 문제 아님.
+- 최종 lint/TypeScript 통과. 전체 E2E 14개 중 12개(신규 4개 포함) 통과, 초기 홈 2개는 30초 로딩 timeout. 동일 코드에서 실패 2개를 workers=1/timeout=60초로 재실행하여 모두 통과.
+- 명령: npm run lint; npm run build -- --webpack; npm run test (68개); 이후 충돌 규칙 추가 후 npm run test -- src/features/food-pairing (24개); tsc --noEmit --incremental false; npm run test:e2e -- --config=.tmp-pairing-playwright.config.ts --workers=2 --timeout=30000; 동일 config --last-failed --workers=1 --timeout=60000.
+- 테스트 실행용 config는 기존 playwright.config.ts를 import해 webServer.command에 --webpack만 추가. 임시 config와 자동 생성 next-env 변경은 최종 diff에서 제거. 서버는 Playwright 종료 시 정리됨.
+- E2E는 mock API/fixture 기반. 실제 운영 DB 조회·시식 검수·커버리지 검증은 미실시. 재시도/미등록 음식/URL 복원/PC·모바일 판매처 표 확인.
+- main 병합·운영 배포·DB 변경 없음. 실행 폴더 .worktrees/food-pairing, 브랜치 feat/food-pairing.
